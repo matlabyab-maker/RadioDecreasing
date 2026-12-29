@@ -23,7 +23,7 @@ public class MainActivity extends AppCompatActivity {
     private ListView customList, iranList, worldList, newsList;
     private TextView status, nowPlaying, qualityValue, usagePerMinute, persianCalendar, streamKbps, usage12h;
     private AudioDanceView audioDance;
-    private TvNewsTicker tvNewsTicker; private WebsiteNewsTicker webNewsTicker; private PublicInfoTicker publicInfoTicker;
+    private PublicInfoTicker publicInfoTicker;
     private final List<RadioStation> custom=new ArrayList<>(), iran=new ArrayList<>(), world=new ArrayList<>(), favorites=new ArrayList<>(), builtinFavorites=new ArrayList<>();
     private final List<RadioStation> searchHistory=new ArrayList<>();
     private StationAdapter customAdapter, iranAdapter, worldAdapter;
@@ -52,20 +52,20 @@ public class MainActivity extends AppCompatActivity {
         customList=findViewById(R.id.customList); iranList=findViewById(R.id.iranList); worldList=findViewById(R.id.worldList); newsList=findViewById(R.id.newsList);
         status=findViewById(R.id.status); nowPlaying=findViewById(R.id.nowPlaying); qualityValue=findViewById(R.id.qualityValue); usagePerMinute=findViewById(R.id.usagePerMinute); streamKbps=findViewById(R.id.streamKbps); usage12h=findViewById(R.id.usage12h); persianCalendar=findViewById(R.id.persianCalendar); updatePersianCalendar();
         qualityRuler=findViewById(R.id.qualityRuler); volumeRuler=findViewById(R.id.volumeRuler); recordLight=findViewById(R.id.recordLight); playLight=findViewById(R.id.playLight); eqButton=findViewById(R.id.equalizer); audioDance=findViewById(R.id.audioDance);
-        startReadyBlink(R.id.tvReady); startReadyBlink(R.id.tvPersianReady); startReadyBlink(R.id.webReady); startReadyBlink(R.id.iranReady); startReadyBlink(R.id.worldReady); startReadyBlink(R.id.economyReady);
-        tvNewsTicker=new TvNewsTicker(findViewById(R.id.tvTickerOriginal),findViewById(R.id.tvTickerPersian)); webNewsTicker=new WebsiteNewsTicker(findViewById(R.id.webTickerTitle),findViewById(R.id.webTickerText)); publicInfoTicker=new PublicInfoTicker(findViewById(R.id.publicIran),findViewById(R.id.publicWorld),findViewById(R.id.publicEconomy)); publicInfoTicker.start(); regionSpinner=findViewById(R.id.regionSpinner); countrySpinner=findViewById(R.id.countrySpinner); search=findViewById(R.id.search);
+        startReadyBlink(R.id.iranReady); startReadyBlink(R.id.worldReady); startReadyBlink(R.id.economyReady);
+        publicInfoTicker=new PublicInfoTicker(findViewById(R.id.publicIran),findViewById(R.id.publicWorld),findViewById(R.id.publicEconomy)); publicInfoTicker.start(); regionSpinner=findViewById(R.id.regionSpinner); countrySpinner=findViewById(R.id.countrySpinner); search=findViewById(R.id.search);
         qualityRuler.setListener(v->{qualityValue.setText(v+" kbps"); if(!usagePlaying){activeKbps=ProxyConfig.effectiveKbps(this,v); updateUsage(activeKbps);} status.setText("Quality target: "+v+" kbps");});
         volumeRuler.setListener(v->setOutputVolume(v));
         findViewById(R.id.record).setOnClickListener(v->toggleRecording());
         if(eqButton!=null) eqButton.setOnClickListener(v->showEqualizer());
-        findViewById(R.id.tvPrev).setOnClickListener(v->tvNewsTicker.previous());
-        findViewById(R.id.tvNext).setOnClickListener(v->tvNewsTicker.next());
-        findViewById(R.id.tvPause).setOnClickListener(v->{tvNewsTicker.togglePause(); ((Button)v).setText(tvNewsTicker.isPaused()?"RESUME":"PAUSE");});
-        findViewById(R.id.tvStop).setOnClickListener(v->tvNewsTicker.stop());
-        findViewById(R.id.webPrev).setOnClickListener(v->webNewsTicker.previous());
-        findViewById(R.id.webNext).setOnClickListener(v->webNewsTicker.next());
-        findViewById(R.id.webPause).setOnClickListener(v->{webNewsTicker.togglePause(); ((Button)v).setText(webNewsTicker.isPaused()?"RESUME":"PAUSE");});
-        findViewById(R.id.webStop).setOnClickListener(v->webNewsTicker.stop());
+
+
+
+
+
+
+
+
         findViewById(R.id.play).setOnClickListener(v->playSelected()); findViewById(R.id.stop).setOnClickListener(v->{stopPlayback();});
         findViewById(R.id.fav).setOnClickListener(v->{if(selected!=null)toggleFavorite(selected);});
         findViewById(R.id.searchButton).setOnClickListener(v->{v.setSelected(true);showRadioSearchDialog();}); findViewById(R.id.saveList).setOnClickListener(v->{v.setSelected(true);saveWorldList();}); findViewById(R.id.favorites).setOnClickListener(v->{v.setSelected(true);showFavorites();});
@@ -178,7 +178,7 @@ public class MainActivity extends AppCompatActivity {
         String[] labels={"60 Hz","230 Hz","910 Hz","3.6 kHz","14 kHz"};
         int[] bands={0,1,2,3,4};
         for(int i=0;i<labels.length;i++){ final int band=bands[i]; TextView l=new TextView(this); l.setText(labels[i]+"  0 dB"); l.setTextColor(android.graphics.Color.WHITE); box.addView(l); SeekBar bar=new SeekBar(this); bar.setMax(30); bar.setProgress(15); box.addView(bar,new LinearLayout.LayoutParams(-1,48)); bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean f){int db=(p-15)*100;l.setText(labels[band]+"  "+(db>=0?"+":"")+(db/100)+" dB"); Intent in=new Intent("com.fast.radio.SET_EQ_BAND").setPackage(getPackageName());in.putExtra("band",band);in.putExtra("level",db);sendBroadcast(in);}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}}); }
-        new AlertDialog.Builder(this).setTitle("Equalizer").setView(box).setPositiveButton("OK",null).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Equalizer").setView(box).setPositiveButton("OK",null).create(); dialog.show(); if(dialog.getWindow()!=null){int w=(int)(getResources().getDisplayMetrics().widthPixels*0.82f);dialog.getWindow().setLayout(Math.min(w,(int)(320*getResources().getDisplayMetrics().density)),-2);}
     }
 
     private void playSelected(){
@@ -286,5 +286,5 @@ public class MainActivity extends AppCompatActivity {
     private boolean containsUrl(List<RadioStation> list,String url){for(RadioStation s:list)if(s.url!=null&&s.url.equals(url))return true;return false;}
     private String readFile(File f)throws Exception{BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l);r.close();return b.toString();}
     private void writeFile(File f,String s)throws Exception{FileOutputStream o=new FileOutputStream(f);o.write(s.getBytes("UTF-8"));o.close();}
-    @Override protected void onDestroy(){if(recording)stopRecording();if(tvNewsTicker!=null)tvNewsTicker.stop(); if(webNewsTicker!=null)webNewsTicker.stop(); if(publicInfoTicker!=null)publicInfoTicker.stop(); if(audioDance!=null)audioDance.stop(); usageHandler.removeCallbacksAndMessages(null);if(controllerFuture!=null)MediaController.releaseFuture(controllerFuture);super.onDestroy();}
+    @Override protected void onDestroy(){if(recording)stopRecording();if(publicInfoTicker!=null)publicInfoTicker.stop(); if(audioDance!=null)audioDance.stop(); usageHandler.removeCallbacksAndMessages(null);if(controllerFuture!=null)MediaController.releaseFuture(controllerFuture);super.onDestroy();}
 }
