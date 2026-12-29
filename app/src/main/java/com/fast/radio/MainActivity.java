@@ -23,7 +23,6 @@ public class MainActivity extends AppCompatActivity {
     private ListView customList, iranList, worldList, newsList;
     private TextView status, nowPlaying, qualityValue, usagePerMinute, persianCalendar, streamKbps, usage12h;
     private AudioDanceView audioDance;
-    private PublicInfoTicker publicInfoTicker;
     private final List<RadioStation> custom=new ArrayList<>(), iran=new ArrayList<>(), world=new ArrayList<>(), favorites=new ArrayList<>(), builtinFavorites=new ArrayList<>();
     private final List<RadioStation> searchHistory=new ArrayList<>();
     private StationAdapter customAdapter, iranAdapter, worldAdapter;
@@ -52,9 +51,9 @@ public class MainActivity extends AppCompatActivity {
         customList=findViewById(R.id.customList); iranList=findViewById(R.id.iranList); worldList=findViewById(R.id.worldList); newsList=findViewById(R.id.newsList);
         status=findViewById(R.id.status); nowPlaying=findViewById(R.id.nowPlaying); qualityValue=findViewById(R.id.qualityValue); usagePerMinute=findViewById(R.id.usagePerMinute); streamKbps=findViewById(R.id.streamKbps); usage12h=findViewById(R.id.usage12h); persianCalendar=findViewById(R.id.persianCalendar); updatePersianCalendar();
         qualityRuler=findViewById(R.id.qualityRuler); volumeRuler=findViewById(R.id.volumeRuler); recordLight=findViewById(R.id.recordLight); playLight=findViewById(R.id.playLight); eqButton=findViewById(R.id.equalizer); audioDance=findViewById(R.id.audioDance);
-        startReadyBlink(R.id.iranReady); startReadyBlink(R.id.worldReady); startReadyBlink(R.id.economyReady);
-        publicInfoTicker=new PublicInfoTicker(findViewById(R.id.publicIran),findViewById(R.id.publicWorld),findViewById(R.id.publicEconomy)); publicInfoTicker.start(); regionSpinner=findViewById(R.id.regionSpinner); countrySpinner=findViewById(R.id.countrySpinner); search=findViewById(R.id.search);
+        regionSpinner=findViewById(R.id.regionSpinner); countrySpinner=findViewById(R.id.countrySpinner); search=findViewById(R.id.search);
         qualityRuler.setListener(v->{qualityValue.setText(v+" kbps"); if(!usagePlaying){activeKbps=ProxyConfig.effectiveKbps(this,v); updateUsage(activeKbps);} status.setText("Quality target: "+v+" kbps");});
+        volumeRuler.setValue(50);
         volumeRuler.setListener(v->setOutputVolume(v));
         findViewById(R.id.record).setOnClickListener(v->toggleRecording());
         if(eqButton!=null) eqButton.setOnClickListener(v->showEqualizer());
@@ -150,7 +149,7 @@ public class MainActivity extends AppCompatActivity {
     private void setupScroll(int id,ListView l,boolean up){findViewById(id).setOnClickListener(v->{v.setSelected(true);int p=l.getFirstVisiblePosition();l.setSelection(Math.max(0,p+(up?-8:8)));});}
     private void loadAssets(){try{JSONArray a=new JSONArray(readAsset("stations.json"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);custom.add(new RadioStation(o.optString("name"),o.optString("url")));}}catch(Exception ignored){} loadBuiltInFavorites(); loadFavorites(); rememberStations(custom); rememberStations(builtinFavorites); rememberStations(favorites); rememberSavedWorldLists();}
     private String readAsset(String n)throws Exception{BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open(n),"UTF-8"));StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l);r.close();return b.toString();}
-    private void loadBuiltInFavorites(){try{JSONArray a=new JSONArray(readAsset("builtin_favorites.json"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String url=o.optString("url");if(url==null||url.trim().isEmpty())continue;builtinFavorites.add(new RadioStation(o.optString("name"),url,o.optString("country"),o.optString("countryCode",o.optString("countrycode")),o.optString("codec"),o.optInt("bitrate",0),o.optString("homepage"),o.optString("favicon")));}}catch(Exception ignored){}}
+    private void loadBuiltInFavorites(){try{JSONArray a=new JSONArray(readAsset("builtin_favorites.json"));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);String url=o.optString("url");if(url==null||url.trim().isEmpty())continue;RadioStation station=new RadioStation(o.optString("name"),url,o.optString("country"),o.optString("countryCode",o.optString("countrycode")),o.optString("codec"),o.optInt("bitrate",0),o.optString("homepage"),o.optString("favicon"));station.favorite=true;builtinFavorites.add(station);}}catch(Exception ignored){}}
     private void setupLists(){StationAdapter.Listener l=new StationAdapter.Listener(){public void select(RadioStation s){showSelected(s); playSelected();}public void favorite(RadioStation s){toggleFavorite(s);}};customAdapter=new StationAdapter(this,custom,l);iranAdapter=new StationAdapter(this,iran,l);worldAdapter=new StationAdapter(this,world,l);customList.setAdapter(customAdapter);iranList.setAdapter(iranAdapter);worldList.setAdapter(worldAdapter);}
     private void setupNews(){
         ArrayAdapter<String> a=new ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,newsNames){@Override public View getView(int p,View c,android.view.ViewGroup parent){TextView t=(TextView)super.getView(p,c,parent);t.setText(newsNames[p]+"   ★");t.setTextColor(android.graphics.Color.rgb(255,225,45));t.setTextSize(14);t.setPadding(10,6,4,6);t.setBackgroundColor(android.graphics.Color.TRANSPARENT);return t;}};
@@ -172,7 +171,7 @@ public class MainActivity extends AppCompatActivity {
         android.view.animation.AlphaAnimation a=new android.view.animation.AlphaAnimation(0.25f,1f);
         a.setDuration(650); a.setRepeatMode(android.view.animation.Animation.REVERSE); a.setRepeatCount(android.view.animation.Animation.INFINITE); v.startAnimation(a);
     }
-    private void connectController(){SessionToken token=new SessionToken(this,new ComponentName(this,RadioPlaybackService.class));controllerFuture=new MediaController.Builder(this,token).buildAsync();controllerFuture.addListener(()->{try{controller=controllerFuture.get(); controller.addListener(new Player.Listener(){@Override public void onPlaybackStateChanged(int state){runOnUiThread(()->{if(state==Player.STATE_BUFFERING){pauseUsageClock(); stopBlink(playLight); status.setText("Buffering…");} else if(state==Player.STATE_READY && controller.isPlaying()){startUsageClock(); startBlink(playLight); status.setText("Playing • buffer active • "+activeKbps+" kbps");}});} @Override public void onIsPlayingChanged(boolean isPlaying){runOnUiThread(()->{if(isPlaying){startUsageClock(); startBlink(playLight); if(audioDance!=null)audioDance.start();} else {pauseUsageClock(); stopBlink(playLight); if(audioDance!=null)audioDance.stop();}});}});}catch(Exception e){status.setText("Controller error");}},getMainExecutor());}
+    private void connectController(){SessionToken token=new SessionToken(this,new ComponentName(this,RadioPlaybackService.class));controllerFuture=new MediaController.Builder(this,token).buildAsync();controllerFuture.addListener(()->{try{controller=controllerFuture.get(); volumeRuler.setValue(50); setOutputVolume(50); controller.addListener(new Player.Listener(){@Override public void onPlaybackStateChanged(int state){runOnUiThread(()->{if(state==Player.STATE_BUFFERING){pauseUsageClock(); stopBlink(playLight); status.setText("Buffering…");} else if(state==Player.STATE_READY && controller.isPlaying()){startUsageClock(); startBlink(playLight); status.setText("Playing • buffer active • "+activeKbps+" kbps");}});} @Override public void onIsPlayingChanged(boolean isPlaying){runOnUiThread(()->{if(isPlaying){startUsageClock(); startBlink(playLight); if(audioDance!=null)audioDance.start();} else {pauseUsageClock(); stopBlink(playLight); if(audioDance!=null)audioDance.stop();}});}});}catch(Exception e){status.setText("Controller error");}},getMainExecutor());}
     private void showEqualizer(){
         LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(18,8,18,8);
         String[] labels={"60 Hz","230 Hz","910 Hz","3.6 kHz","14 kHz"};
@@ -181,6 +180,30 @@ public class MainActivity extends AppCompatActivity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Equalizer").setView(box).setPositiveButton("OK",null).create(); dialog.show(); if(dialog.getWindow()!=null){int w=(int)(getResources().getDisplayMetrics().widthPixels*0.82f);dialog.getWindow().setLayout(Math.min(w,(int)(320*getResources().getDisplayMetrics().density)),-2);}
     }
 
+    private void highlightAndCenterPlayingStation(RadioStation station){
+        if(customAdapter!=null)customAdapter.setPlayingStation(station);
+        if(iranAdapter!=null)iranAdapter.setPlayingStation(station);
+        if(worldAdapter!=null)worldAdapter.setPlayingStation(station);
+        if(station==null)return;
+        centerStationInList(customList,custom,station);
+        centerStationInList(iranList,iran,station);
+        centerStationInList(worldList,world,station);
+    }
+    private void centerStationInList(ListView list,List<RadioStation> stations,RadioStation station){
+        if(list==null||stations==null||station==null)return;
+        int position=-1;
+        for(int i=0;i<stations.size();i++){
+            RadioStation item=stations.get(i);
+            if(item==station || (item.url!=null && station.url!=null && item.url.trim().equalsIgnoreCase(station.url.trim()))){position=i;break;}
+        }
+        if(position>=0) {
+            final int target=position;
+            list.post(()->{
+                int rowHeight=(int)(34*getResources().getDisplayMetrics().density);
+                list.setSelectionFromTop(target,Math.max(0,list.getHeight()/2-rowHeight/2));
+            });
+        }
+    }
     private void playSelected(){
         if(selected==null){status.setText("Select a station first");return;}
         int requestedKbps = qualityRuler.getValue();
@@ -199,11 +222,12 @@ public class MainActivity extends AppCompatActivity {
         activeKbps = relayBaseUrl.isEmpty() ? selected.bitrate : effectiveKbps;
         controller.setMediaItem(MediaItem.fromUri(finalUrl));
         controller.prepare();controller.play();
+        highlightAndCenterPlayingStation(selected);
         updateUsage(activeKbps);
         nowPlaying.setText("▶ "+selected.name);
         status.setText("Playing • "+effectiveKbps+" kbps • "+(relayBaseUrl.isEmpty()?"Direct":"Auto Relay • Opus mono"));
     }
-    private void stopPlayback(){ stopBlink(playLight);
+    private void stopPlayback(){ stopBlink(playLight); highlightAndCenterPlayingStation(null);
         resetUsageClock();
         usageHandler.removeCallbacksAndMessages(null);
         if(controller!=null){try{controller.stop();}catch(Exception ignored){}}
@@ -278,7 +302,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void toggleFavorite(RadioStation s){s.favorite=!s.favorite;if(s.favorite&&!favorites.contains(s))favorites.add(s);if(!s.favorite)favorites.remove(s);saveFavorites();customAdapter.notifyDataSetChanged();iranAdapter.notifyDataSetChanged();worldAdapter.notifyDataSetChanged();}
-    private void loadFavorites(){try{File f=new File(getFilesDir(),"favorites.json");if(!f.exists())return;JSONArray a=new JSONArray(readFile(f));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);favorites.add(new RadioStation(o.optString("name"),o.optString("url"),o.optString("country"),o.optString("countryCode"),o.optString("codec"),o.optInt("bitrate"),o.optString("homepage"),o.optString("favicon")));}}catch(Exception ignored){}}
+    private void loadFavorites(){try{File f=new File(getFilesDir(),"favorites.json");if(!f.exists())return;JSONArray a=new JSONArray(readFile(f));for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);RadioStation station=new RadioStation(o.optString("name"),o.optString("url"),o.optString("country"),o.optString("countryCode"),o.optString("codec"),o.optInt("bitrate"),o.optString("homepage"),o.optString("favicon"));station.favorite=true;favorites.add(station);}}catch(Exception ignored){}}
     private void saveFavorites(){try{JSONArray a=new JSONArray();for(RadioStation s:favorites)a.put(toJson(s));writeFile(new File(getFilesDir(),"favorites.json"),a.toString());}catch(Exception ignored){}}
     private JSONObject toJson(RadioStation s)throws Exception{return new JSONObject().put("name",s.name).put("url",s.url).put("country",s.country).put("countryCode",s.countryCode).put("codec",s.codec).put("bitrate",s.bitrate).put("homepage",s.homepage).put("favicon",s.favicon);}
     private void saveWorldList(){try{JSONArray a=new JSONArray();for(RadioStation s:world)a.put(toJson(s));File f=new File(getFilesDir(),"saved_world_list_"+System.currentTimeMillis()+".json");writeFile(f,a.toString());status.setText("Saved: "+f.getName());}catch(Exception e){status.setText("Save failed");}}
@@ -286,5 +310,5 @@ public class MainActivity extends AppCompatActivity {
     private boolean containsUrl(List<RadioStation> list,String url){for(RadioStation s:list)if(s.url!=null&&s.url.equals(url))return true;return false;}
     private String readFile(File f)throws Exception{BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));StringBuilder b=new StringBuilder();String l;while((l=r.readLine())!=null)b.append(l);r.close();return b.toString();}
     private void writeFile(File f,String s)throws Exception{FileOutputStream o=new FileOutputStream(f);o.write(s.getBytes("UTF-8"));o.close();}
-    @Override protected void onDestroy(){if(recording)stopRecording();if(publicInfoTicker!=null)publicInfoTicker.stop(); if(audioDance!=null)audioDance.stop(); usageHandler.removeCallbacksAndMessages(null);if(controllerFuture!=null)MediaController.releaseFuture(controllerFuture);super.onDestroy();}
+    @Override protected void onDestroy(){if(recording)stopRecording();if(audioDance!=null)audioDance.stop(); usageHandler.removeCallbacksAndMessages(null);if(controllerFuture!=null)MediaController.releaseFuture(controllerFuture);super.onDestroy();}
 }
